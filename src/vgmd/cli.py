@@ -1,0 +1,140 @@
+import argparse
+import os.path
+import sys
+
+from .core import VGMD, ANSITermFormatter
+
+
+def cli_arguments_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Multi-chip VGM decoder"
+    )
+
+    parser.add_argument(
+        "-b",
+        "--blocks",
+        dest="blocks",
+        action="store_true",
+        help="Only print sample/data blocks statistics",
+    )
+
+    parser.add_argument(
+        "-C",
+        "--color",
+        nargs="?",
+        choices=["auto", "always", "never"],
+        default="auto",
+        dest="color",
+        help="Use color output for decoding VGM commands",
+    )
+
+    parser.add_argument(
+        "-s",
+        "--stream",
+        dest="stream",
+        metavar="CHIP",
+        type=str,
+        default="",
+        help="Process a stream of VGM commands from chip CHIP",
+    )
+
+    parser.add_argument(
+        "FILE",
+        default=None,
+        help="VGM file to process. Use '-' to process stdin",
+    )
+
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        dest="verbose",
+        action="store_true",
+        help="print details of processing",
+    )
+    return parser
+
+
+def print_vgm_blocks_statistics(v: VGMD):
+    # decode the entire stream to gather stats
+    for _ in v.commands():
+        pass
+
+    state = v.state
+    for key in state.samples:
+        print(f"BLOCKS FOR {key.name}")
+        for b in (b for b in state.blocks.values() if b.type == key):
+            print(f"   block {b.id:2d}: {b.beg:06x}..{b.end:06x}")
+        print(f"samples played for {key.name}")
+        for s in sorted(state.samples[key].values()):
+            print(f"   {s.start:06x}..{s.stop:06x} [{s.block_id}]")
+        print()
+
+
+def print_decoded_vgm_stream(v: VGMD):
+    for cmd in v.commands():
+        desc: str = getattr(cmd, "__desc__", "")
+        if desc:
+            print(cmd.__desc__)
+
+
+def error(str: str, error_code: int = 1):
+    prog_name = os.path.basename(sys.argv[0])
+    sys.exit(f"{prog_name}: error: {str}")
+
+
+def error_from_assert(e: AssertionError):
+    import linecache
+    import traceback
+    tb = traceback.extract_tb(e.__traceback__)[-1]
+    source_line = linecache.getline(tb.filename, tb.lineno).strip()
+    msg = f"failed assertion @ {tb.filename}:{tb.name}():{tb.lineno}, {source_line}"
+    if str(e) != "":
+        msg += f" ({e!s})"
+    error(msg)
+
+
+def main():
+
+    arguments = cli_arguments_parser().parse_args()
+
+    if arguments.color == None:
+        # no value with --color --> --color=always
+        use_color = True
+    elif arguments.color == 'never':
+        use_color = False
+    elif arguments.color == 'always':
+        use_color = True
+    else:
+        if os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
+            use_color = False
+        else:
+            use_color = True
+    fmt = ANSITermFormatter(use_color)
+
+    try:
+        if arguments.FILE == '-':
+            input = open(sys.stdin.fileno(),'rb', closefd=False) # noqa
+        else:
+            input = open(arguments.FILE, "rb") # noqa
+
+        chip = arguments.stream
+        if chip != "" and chip not in ['YM2610']:
+            error(f"unsupported chip: {chip}")
+
+        v = VGMD.new(input, formatter=fmt, chip=chip)
+
+        if arguments.blocks:
+            print_vgm_blocks_statistics(v)
+        else:
+            print_decoded_vgm_stream(v)
+
+    except BrokenPipeError:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        sys.exit(1)
+    except AssertionError as e:
+        error_from_assert(e)
+
+
+if __name__ == "__main__":
+    main()

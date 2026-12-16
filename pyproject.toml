@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=77.0.0", "setuptools_scm>=8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vgmd"
+description = "VGM decoding library and tools"
+authors = [{name = "Damien Ciabrini", email = "damien.ciabrini@gmail.com"}]
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE.txt"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python",
+]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://github.com/dciabrin/vgmd"
+Source = "https://github.com/dciabrin/vgmd"
+
+[project.optional-dependencies]
+testing = [
+    "setuptools",
+    "pytest",
+    "pytest-cov",
+]
+
+[project.scripts]
+vgmd = "vgmd.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = """
+--cov vgmd --cov-report term-missing
+--verbose"""
+norecursedirs = [
+    "dist",
+    "build",
+    ".tox",
+]
+testpaths = ["tests"]
+
+[tool.pyscaffold]
+# PyScaffold's parameters when the project was created.
+# This will be used when updating. Do not change!
+version = "4.6"
+package = "vgmd"
+extensions = """
+github_actions
+markdown
+pre_commit"""
+
+[tool.ruff]
+line-length = 88
+extend-exclude = ["docs/conf.py"]
