@@ -447,7 +447,9 @@ def FM_OP_ENABLED(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs)
     s2 = "OP2" if o2 else "………"
     s3 = "OP3" if o3 else "………"
     s4 = "OP4" if o4 else "………"
-    s = f"FM channel {chans[ch]} OPs: {s1} {s2} {s3} {s4} ({cmd.value:08b})"
+    # NOTE: report invalid channels (e.g. YM2612)
+    ch = chans.get(ch, "INVALID")
+    s = f"FM channel {ch} OPs: {s1} {s2} {s3} {s4} ({cmd.value:08b})"
     return fmt.col("fm", s)
 
 

@@ -7,12 +7,12 @@ The tool outputs human-readable description of every VGM command
 contained in an input VGM stream. It relies on ANSI escape sequences
 to colorize its output.
 
-    - Currently supports YM2610 chip only (Neo Geo). Other systems can be
-      added by extending the vgmd python API.
+  * Currently supports YM2610 chip only (Neo Geo). Other systems can be
+    added by extending the vgmd python API.
 
-    - The tool can be used to decode a stream of VGM commands, without
-      requiring a full VGM header. This can be handy to automate audio
-      chip debugging workflows.
+  * The tool can be used to decode a stream of VGM commands, without
+    requiring a full VGM header. This can be handy to automate audio
+    chip debugging workflows.
 
 # License
 

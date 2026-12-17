@@ -10,7 +10,8 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE.txt"]
 classifiers = [
     "Development Status :: 4 - Beta",
-    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
 ]
 readme = "README.md"
 requires-python = ">=3.12"
@@ -36,7 +37,6 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 addopts = """
---cov vgmd --cov-report term-missing
 --verbose"""
 norecursedirs = [
     "dist",
