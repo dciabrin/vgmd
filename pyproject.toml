@@ -36,7 +36,6 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 addopts = """
---cov vgmd --cov-report term-missing
 --verbose"""
 norecursedirs = [
     "dist",
