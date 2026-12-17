@@ -257,10 +257,10 @@ def SSG_VOLUME(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
 
 def ADPCM_A_VOLUME(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
     ch: int = kwargs["ch"]
-    l = fmt.bool(fmt.ival(cmd.value, 7, 7))
-    r = fmt.bool(fmt.ival(cmd.value, 6, 6))
+    lf = fmt.bool(fmt.ival(cmd.value, 7, 7))
+    ri = fmt.bool(fmt.ival(cmd.value, 6, 6))
     vol = fmt.val(cmd.value, 0, 4)
-    s = f"ADPCM-A channel {ch}: Left:{l} - Right:{r} - Volume: {vol}"
+    s = f"ADPCM-A channel {ch}: Left:{lf} - Right:{ri} - Volume: {vol}"
     return fmt.col("adpcma", s)
 
 
@@ -402,11 +402,11 @@ def FM_L_R_AMSENSE_PMSENSE(
     cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
 ):
     fm: int = kwargs["fm"]
-    l = fmt.bool(fmt.ival(cmd.value, 7, 7))
-    r = fmt.bool(fmt.ival(cmd.value, 6, 6))
+    le = fmt.bool(fmt.ival(cmd.value, 7, 7))
+    ri = fmt.bool(fmt.ival(cmd.value, 6, 6))
     ams = fmt.val(cmd.value, 4, 5)
     pms = fmt.val(cmd.value, 0, 2)
-    s = f"FM channel {fm}: Left:{l} - Right:{r} - AM Sense: {ams} - PM Sense: {pms}"
+    s = f"FM channel {fm}: Left:{le} - Right:{ri} - AM Sense: {ams} - PM Sense: {pms}"
     return fmt.col("fm", s)
 
 
@@ -542,9 +542,9 @@ def ADPCM_B_START_STOP(cmd: write_port, fmt: Formatter, state: YM2610State, **kw
 
 
 def ADPCM_B_PAN(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
-    l = fmt.bool(fmt.ival(cmd.value, 7, 7))
-    r = fmt.bool(fmt.ival(cmd.value, 6, 6))
-    s = f"ADPCM-B pan: L:{l} R:{r}"
+    le = fmt.bool(fmt.ival(cmd.value, 7, 7))
+    ri = fmt.bool(fmt.ival(cmd.value, 6, 6))
+    s = f"ADPCM-B pan: L:{le} R:{ri}"
     return fmt.col("adpcmb", s)
 
 

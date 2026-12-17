@@ -97,7 +97,7 @@ def main():
 
     arguments = cli_arguments_parser().parse_args()
 
-    if arguments.color == None:
+    if arguments.color is None:
         # no value with --color --> --color=always
         use_color = True
     elif arguments.color == 'never':

@@ -342,7 +342,7 @@ class VGMD:
 
     @classmethod
     def new(cls, input: str | IOBase, formatter: Formatter | None = None, chip: str="") -> Self:
-        if formatter == None:
+        if formatter is None:
             formatter = ANSITermFormatter()
 
         # raw binary stream used to read VGM data (either full VGM file,
