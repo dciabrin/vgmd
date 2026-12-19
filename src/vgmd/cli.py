@@ -6,9 +6,7 @@ from .core import VGMD, ANSITermFormatter
 
 
 def cli_arguments_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Multi-chip VGM decoder"
-    )
+    parser = argparse.ArgumentParser(description="Multi-chip VGM decoder")
 
     parser.add_argument(
         "-b",
@@ -85,6 +83,7 @@ def error(str: str, error_code: int = 1):
 def error_from_assert(e: AssertionError):
     import linecache
     import traceback
+
     tb = traceback.extract_tb(e.__traceback__)[-1]
     source_line = linecache.getline(tb.filename, tb.lineno).strip()
     msg = f"failed assertion @ {tb.filename}:{tb.name}():{tb.lineno}, {source_line}"
@@ -100,9 +99,9 @@ def main():
     if arguments.color is None:
         # no value with --color --> --color=always
         use_color = True
-    elif arguments.color == 'never':
+    elif arguments.color == "never":
         use_color = False
-    elif arguments.color == 'always':
+    elif arguments.color == "always":
         use_color = True
     else:
         if os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
@@ -112,13 +111,13 @@ def main():
     fmt = ANSITermFormatter(use_color)
 
     try:
-        if arguments.FILE == '-':
-            input = open(sys.stdin.fileno(),'rb', closefd=False) # noqa
+        if arguments.FILE == "-":
+            input = open(sys.stdin.fileno(), "rb", closefd=False)  # noqa
         else:
-            input = open(arguments.FILE, "rb") # noqa
+            input = open(arguments.FILE, "rb")  # noqa
 
         chip = arguments.stream
-        if chip != "" and chip not in ['YM2610']:
+        if chip != "" and chip not in ["YM2610"]:
             error(f"unsupported chip: {chip}")
 
         v = VGMD.new(input, formatter=fmt, chip=chip)
