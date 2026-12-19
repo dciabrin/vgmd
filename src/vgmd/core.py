@@ -1,8 +1,10 @@
 import importlib
+import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from io import IOBase
+from gzip import GzipFile
+from io import BufferedReader, IOBase
 from struct import unpack
 from typing import ClassVar, Self
 
@@ -132,7 +134,7 @@ def parse_vgm_header(s: VGMStream) -> VGMHeader:
         _loop_modifier = s.u1()
     if version >= 161:
         read_clocks("GB_DMG", "NES_APU", "MultiPCM", "uPD7759", "MSM6258")
-        _msm6258_flags = s.u1()
+        _Msm6258_flags = s.u1()
         _k054539_flags = s.u1()
         _c140_type = s.u1()
         assert s.u1() == 0 # reserved bit, must be 0
@@ -351,6 +353,12 @@ class VGMD:
             stream = open(input, "rb") # noqa
         else:
             stream = input
+
+        # if we see a gzip, assume it's a vgz and uncompress it
+        header: bytes=stream.peek(4)[:2]
+        if header == b'\x1f\x8b':
+            gz = GzipFile(fileobj=stream, mode="rb")
+            stream = BufferedReader(gz)
         vs = VGMStream(stream)
 
         if chip != "":
