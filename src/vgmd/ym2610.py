@@ -69,21 +69,21 @@ class YM2610State(ChipState):
 
 
 def ym2610_rom_data(
-    s: VGMStream, btype: DataType, vgm_block_size: int, state: YM2610State
+    s: VGMStream, btype: DataType, bext: str, vgm_block_size: int, state: YM2610State
 ):
     _rom_size = s.u4()
     block_start = s.u4()
     block_size = vgm_block_size - 4 - 4
     data = s.ubytes(block_size)
-    state.define_rom_block(btype, block_start, block_start + block_size - 1, data)
+    state.define_rom_block(btype, bext, block_start, block_start + block_size - 1, data)
 
 
 def ym2610_adpcm_rom_data(s: VGMStream, vgm_block_size: int, state: YM2610State):
-    ym2610_rom_data(s, DataType.YM2610_ADPCM_ROM, vgm_block_size, state)
+    ym2610_rom_data(s, DataType.YM2610_ADPCM_ROM, "adpcma", vgm_block_size, state)
 
 
 def ym2610_delta_t_rom_data(s: VGMStream, vgm_block_size: int, state: YM2610State):
-    ym2610_rom_data(s, DataType.YM2610_DELTA_T_ROM, vgm_block_size, state)
+    ym2610_rom_data(s, DataType.YM2610_DELTA_T_ROM, "adpcmb", vgm_block_size, state)
 
 
 data_block_handlers: dict[int, DataBlockHandler] = {

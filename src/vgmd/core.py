@@ -193,9 +193,15 @@ VGM_END_OF_SOUND = 0x66
 class ROMBlock:
     id: int
     type: DataType
+    extension: str
     beg: int
     end: int
     data: bytes = field(repr=False)
+
+    def slice(self, start: int, stop: int) -> bytes:
+        if not (self.beg <= start and stop <= self.end):
+            raise IndexError(f"Block [{self.beg:06x}..{self.end:06x}] does not contain requested slice [{start:06x}..{stop:06x}]")
+        return self.data[start-self.beg:stop-self.beg+1]
 
 
 @dataclass
@@ -225,9 +231,9 @@ class ChipState:
         self._block_id += 1
         return self._block_id
 
-    def define_rom_block(self, type, beg: int, end: int, data: bytes):
+    def define_rom_block(self, type: DataType, ext: str, beg: int, end: int, data: bytes):
         bid = self._gen_id()
-        block = ROMBlock(bid, type, beg, end, data)
+        block = ROMBlock(bid, type, ext, beg, end, data)
         self.blocks[bid] = block
 
     def recall_sample(self, type, start: int, stop: int):

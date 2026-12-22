@@ -17,6 +17,15 @@ def cli_arguments_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "-e",
+        "--extract",
+        metavar="DIR",
+        type=str,
+        dest="extract_dir",
+        help="save samples from data blocks to disk",
+    )
+
+    parser.add_argument(
         "-C",
         "--color",
         nargs="?",
@@ -68,6 +77,25 @@ def print_vgm_blocks_statistics(v: VGMD):
         print()
 
 
+def extract_samples_from_vgm_blocks(v: VGMD, output_dir: str):
+    # decode the entire stream to gather stats
+    for _ in v.commands():
+        pass
+
+    state = v.state
+    for key in state.samples:
+        print(f"Extracting samples for block {key.name}")
+        for s in sorted(state.samples[key].values()):
+            block = state.blocks[s.block_id]
+            filename = f'{s.start:06x}-{s.stop:06x}.{block.extension}'
+            destname = os.path.join(output_dir, filename)
+            data = block.slice(s.start, s.stop)
+            with open(destname, "wb") as of:
+                of.write(data)
+            print(f"  [{s.start:06x}..{s.stop:06x}] saved as {destname} ({len(data)} bytes)")
+    print("All samples extracted")
+
+
 def print_decoded_vgm_stream(v: VGMD):
     for cmd in v.commands():
         desc: str = getattr(cmd, "__desc__", "")
@@ -110,6 +138,13 @@ def main():
             use_color = True
     fmt = ANSITermFormatter(use_color)
 
+    if arguments.extract_dir is not None:
+        print(arguments.extract_dir)
+        if not os.path.exists(arguments.extract_dir):
+            error(f"directory '{arguments.extract_dir}' does not exist")
+        elif not os.path.isdir(arguments.extract_dir):
+            error(f"argument '{arguments.extract_dir}' must be to a directory")
+
     try:
         if arguments.FILE == "-":
             input = open(sys.stdin.fileno(), "rb", closefd=False)  # noqa
@@ -124,6 +159,8 @@ def main():
 
         if arguments.blocks:
             print_vgm_blocks_statistics(v)
+        elif arguments.extract_dir:
+            extract_samples_from_vgm_blocks(v, arguments.extract_dir)
         else:
             print_decoded_vgm_stream(v)
 
