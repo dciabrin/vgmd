@@ -100,80 +100,80 @@ class Wait16(WaitN):
     samples: int = 16
 
 
-def cmd_wait_n(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_n(s: VGMStream, _state: ChipState) -> Command:
     n = s.u2()
     return WaitN(0x61, n)
 
 
-def cmd_wait_vbl_60(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_vbl_60(_s: VGMStream, _state: ChipState) -> Command:
     return WaitN(0x62, 735)
 
 
-def cmd_wait_vbl_50(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_vbl_50(_s: VGMStream, _state: ChipState) -> Command:
     return WaitN(0x63, 882)
 
 
-def cmd_wait_1(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_1(_s: VGMStream, _state: ChipState) -> Command:
     return Wait1(0x70)
 
 
-def cmd_wait_2(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_2(_s: VGMStream, _state: ChipState) -> Command:
     return Wait2(0x71)
 
 
-def cmd_wait_3(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_3(_s: VGMStream, _state: ChipState) -> Command:
     return Wait3(0x72)
 
 
-def cmd_wait_4(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_4(_s: VGMStream, _state: ChipState) -> Command:
     return Wait4(0x73)
 
 
-def cmd_wait_5(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_5(_s: VGMStream, _state: ChipState) -> Command:
     return Wait5(0x74)
 
 
-def cmd_wait_6(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_6(_s: VGMStream, _state: ChipState) -> Command:
     return Wait6(0x75)
 
 
-def cmd_wait_7(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_7(_s: VGMStream, _state: ChipState) -> Command:
     return Wait7(0x76)
 
 
-def cmd_wait_8(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_8(_s: VGMStream, _state: ChipState) -> Command:
     return Wait8(0x77)
 
 
-def cmd_wait_9(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_9(_s: VGMStream, _state: ChipState) -> Command:
     return Wait9(0x78)
 
 
-def cmd_wait_10(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_10(_s: VGMStream, _state: ChipState) -> Command:
     return Wait10(0x79)
 
 
-def cmd_wait_11(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_11(_s: VGMStream, _state: ChipState) -> Command:
     return Wait11(0x7A)
 
 
-def cmd_wait_12(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_12(_s: VGMStream, _state: ChipState) -> Command:
     return Wait12(0x7B)
 
 
-def cmd_wait_13(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_13(_s: VGMStream, _state: ChipState) -> Command:
     return Wait13(0x7C)
 
 
-def cmd_wait_14(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_14(_s: VGMStream, _state: ChipState) -> Command:
     return Wait14(0x7D)
 
 
-def cmd_wait_15(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_15(_s: VGMStream, _state: ChipState) -> Command:
     return Wait15(0x7E)
 
 
-def cmd_wait_16(s: VGMStream, state: ChipState) -> Command:
+def cmd_wait_16(_s: VGMStream, _state: ChipState) -> Command:
     return Wait16(0x7F)
 
 
@@ -200,7 +200,8 @@ cmd_handlers: dict[int, CommandHandler] = {
 }
 
 
-def fmt_wait(cmd: Command, fmt: Formatter, state: ChipState):
+def fmt_wait(cmd: Command, _fmt: Formatter, _state: ChipState):
+    assert isinstance(cmd, WaitN)
     ms: float = (cmd.samples / 44100) * 1000
     return f"Wait {cmd.samples} samples ({ms:.3f} ms)"
 

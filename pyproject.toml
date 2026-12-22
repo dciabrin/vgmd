@@ -64,5 +64,9 @@ markdown
 pre_commit"""
 
 [tool.ruff]
-line-length = 88
+src = ["src"]
+line-length = 100
 extend-exclude = ["docs/conf.py"]
+
+[tool.ty.environment]
+root = ["./src"]

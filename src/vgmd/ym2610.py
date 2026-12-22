@@ -47,19 +47,17 @@ class YM2610State(ChipState):
     def __init__(self):
         super().__init__()
         # Allowed rom blocks for YM2610
-        self.samples.update(
-            {DataType.YM2610_ADPCM_ROM: {}, DataType.YM2610_DELTA_T_ROM: {}}
-        )
+        self.samples.update({DataType.YM2610_ADPCM_ROM: {}, DataType.YM2610_DELTA_T_ROM: {}})
         # Keep track of intermediate state for YM2610 settings
         # that require multiple byte writes
         # FM: F-num
-        self.fm: dict[int][FMNote] = {i: FMNote() for i in range(1, 5)}
+        self.fm: dict[int, FMNote] = {i: FMNote() for i in range(1, 5)}
         # SSG: note and env
-        self.ssg: dict[int][BigVal] = {i: BigVal() for i in range(1, 4)}
+        self.ssg: dict[int, BigVal] = {i: BigVal() for i in range(1, 4)}
         self.ssgenv: BigVal = BigVal()
         # ADPCM-A: stop/start offsets
-        self.astart: dict[int][BigVal] = {i: BigVal() for i in range(1, 7)}
-        self.astop: dict[int][BigVal] = {i: BigVal() for i in range(1, 7)}
+        self.astart: dict[int, BigVal] = {i: BigVal() for i in range(1, 7)}
+        self.astop: dict[int, BigVal] = {i: BigVal() for i in range(1, 7)}
         # ADPCM-B: stop/start offsets, Delta_N
         self.bstart: BigVal = BigVal()
         self.bstop: BigVal = BigVal()
@@ -78,11 +76,13 @@ def ym2610_rom_data(
     state.define_rom_block(btype, bext, block_start, block_start + block_size - 1, data)
 
 
-def ym2610_adpcm_rom_data(s: VGMStream, vgm_block_size: int, state: YM2610State):
+def ym2610_adpcm_rom_data(s: VGMStream, vgm_block_size: int, state: ChipState):
+    assert isinstance(state, YM2610State)
     ym2610_rom_data(s, DataType.YM2610_ADPCM_ROM, "adpcma", vgm_block_size, state)
 
 
-def ym2610_delta_t_rom_data(s: VGMStream, vgm_block_size: int, state: YM2610State):
+def ym2610_delta_t_rom_data(s: VGMStream, vgm_block_size: int, state: ChipState):
+    assert isinstance(state, YM2610State)
     ym2610_rom_data(s, DataType.YM2610_DELTA_T_ROM, "adpcmb", vgm_block_size, state)
 
 
@@ -93,23 +93,25 @@ data_block_handlers: dict[int, DataBlockHandler] = {
 
 
 @dataclass
-class write_port(Command):
+class WritePort(Command):
     port: int
     register: int
     value: int
 
 
-def cmd_ym2610_port(s: VGMStream, state: YM2610State, vgm_cmd: int, port: int):
+def cmd_ym2610_port(s: VGMStream, _state: YM2610State, vgm_cmd: int, port: int):
     register = s.u1()
     value = s.u1()
-    return write_port(vgm_cmd, port, register, value)
+    return WritePort(vgm_cmd, port, register, value)
 
 
-def cmd_ym2610_port_0(s: VGMStream, state: YM2610State):
+def cmd_ym2610_port_0(s: VGMStream, state: ChipState) -> Command:
+    assert isinstance(state, YM2610State)
     return cmd_ym2610_port(s, state, 0x58, 0)
 
 
-def cmd_ym2610_port_1(s: VGMStream, state: YM2610State):
+def cmd_ym2610_port_1(s: VGMStream, state: ChipState) -> Command:
+    assert isinstance(state, YM2610State)
     return cmd_ym2610_port(s, state, 0x59, 1)
 
 
@@ -119,7 +121,7 @@ cmd_handlers: dict[int, CommandHandler] = {
 }
 
 
-def fallback_formatter(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def fallback_formatter(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     s = f"!!NO INFO!! [port {cmd.port}] (0x{cmd.register:02x}) = 0x{cmd.value:02x}"
     return fmt.warning(s)
 
@@ -127,7 +129,7 @@ def fallback_formatter(cmd: write_port, fmt: Formatter, state: YM2610State, **kw
 ## TIMER registers
 
 
-def TIMER_FLAGS(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def TIMER_FLAGS(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     v = cmd.value
     csm = fmt.bool(v >> 7 & 0b1)
     twoch = fmt.bool(v >> 6 & 0b1)
@@ -144,12 +146,12 @@ def TIMER_FLAGS(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
 ## DEBUG
 
 
-def TEST_ADPCM_A(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def TEST_ADPCM_A(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     s = f"TEST ADPCM_A: {cmd.value:08b}"
     return fmt.col("comment", s)
 
 
-def TEST_LSI(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def TEST_LSI(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     s = f"TEST LSI: {cmd.value:08b}"
     return fmt.col("comment", s)
 
@@ -157,14 +159,14 @@ def TEST_LSI(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
 ## TIMER
 
 
-def TIMER_A_COUNTER_MSB(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def TIMER_A_COUNTER_MSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     imsb, msb = fmt.xval(cmd.value, 0, 7)
     state.timera.msb = imsb
     s = f"TIMER A: counter MSB: {msb}"
     return fmt.col("timer", s)
 
 
-def TIMER_A_COUNTER_LSB(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def TIMER_A_COUNTER_LSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     ilsb, lsb = fmt.xval(cmd.value, 0, 1)
     state.timera.lsb = ilsb
     full = (state.timera.msb << 2) + ilsb
@@ -172,7 +174,7 @@ def TIMER_A_COUNTER_LSB(cmd: write_port, fmt: Formatter, state: YM2610State, **k
     return fmt.col("timer", s)
 
 
-def TIMER_B_COUNTER(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def TIMER_B_COUNTER(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     counter = fmt.val(cmd.value, 0, 7)
     s = f"TIMER B: counter: {counter}"
     return fmt.col("timer", s)
@@ -181,13 +183,13 @@ def TIMER_B_COUNTER(cmd: write_port, fmt: Formatter, state: YM2610State, **kwarg
 ## SSG
 
 
-def SSG_NOISE_TONE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_NOISE_TONE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     noise = fmt.ival(cmd.value, 0, 4)
     s = f"SSG noise tone: 0x{noise:02x} ({noise:05b})"
     return fmt.col("ssg", s)
 
 
-def SSG_ENABLE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_ENABLE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     v = cmd.value
     na = fmt.bool((v >> 5 & 0b1) == 0)
     nb = fmt.bool((v >> 4 & 0b1) == 0)
@@ -199,7 +201,7 @@ def SSG_ENABLE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
     return fmt.col("ssg", s)
 
 
-def SSG_ENV_FINE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_ENV_FINE_TUNE(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     fine = cmd.value
     state.ssgenv.lsb = fine
     full = state.ssgenv.value()
@@ -207,7 +209,7 @@ def SSG_ENV_FINE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwa
     return fmt.col("ssg", s)
 
 
-def SSG_ENV_COARSE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_ENV_COARSE_TUNE(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     # NOTE: this is always called prior to SSG_ENV_FINE_TUNE
     coarse = cmd.value
     state.ssgenv.msb = coarse
@@ -215,7 +217,7 @@ def SSG_ENV_COARSE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **k
     return fmt.col("ssg", s)
 
 
-def SSG_ENV_SHAPE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_ENV_SHAPE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     en = fmt.bool(fmt.ival(cmd.value, 3, 3))
     dir = fmt.bool(fmt.ival(cmd.value, 2, 2))
     alt = fmt.bool(fmt.ival(cmd.value, 1, 1))
@@ -224,7 +226,7 @@ def SSG_ENV_SHAPE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs)
     return fmt.col("ssg", s)
 
 
-def SSG_FINE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_FINE_TUNE(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     ch: int = kwargs["ch"]
     fine = cmd.value
     state.ssg[ch].lsb = fine
@@ -235,7 +237,7 @@ def SSG_FINE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs)
     return fmt.col("ssg", s)
 
 
-def SSG_COARSE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_COARSE_TUNE(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     # NOTE: this is always called prior to SSG_FINE_TUNE
     ch: int = kwargs["ch"]
     coarse = fmt.ival(cmd.value, 0, 3)
@@ -244,7 +246,7 @@ def SSG_COARSE_TUNE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwarg
     return fmt.col("ssg", s)
 
 
-def SSG_VOLUME(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def SSG_VOLUME(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     ch: int = kwargs["ch"]
     mode = fmt.ival(cmd.value, 4, 4)
     vol = fmt.val(cmd.value, 0, 3)
@@ -255,7 +257,7 @@ def SSG_VOLUME(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
 # ADPCM-A
 
 
-def ADPCM_A_VOLUME(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_A_VOLUME(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     ch: int = kwargs["ch"]
     lf = fmt.bool(fmt.ival(cmd.value, 7, 7))
     ri = fmt.bool(fmt.ival(cmd.value, 6, 6))
@@ -264,9 +266,7 @@ def ADPCM_A_VOLUME(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
     return fmt.col("adpcma", s)
 
 
-def ADPCM_A_ADDR_START_LSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_A_ADDR_START_LSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     # NOTE: this is always called prior to ADPCM_A_ADDR_START_MSB
     ch: int = kwargs["ch"]
     lsb = cmd.value
@@ -275,9 +275,7 @@ def ADPCM_A_ADDR_START_LSB(
     return fmt.col("adpcma", s)
 
 
-def ADPCM_A_ADDR_START_MSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_A_ADDR_START_MSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     ch: int = kwargs["ch"]
     msb = cmd.value
     state.astart[ch].msb = msb
@@ -286,9 +284,7 @@ def ADPCM_A_ADDR_START_MSB(
     return fmt.col("adpcma", s)
 
 
-def ADPCM_A_ADDR_STOP_LSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_A_ADDR_STOP_LSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     # NOTE: this is always called prior to ADPCM_A_ADDR_STOP_MSB
     ch: int = kwargs["ch"]
     lsb = cmd.value
@@ -297,9 +293,7 @@ def ADPCM_A_ADDR_STOP_LSB(
     return fmt.col("adpcma", s)
 
 
-def ADPCM_A_ADDR_STOP_MSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_A_ADDR_STOP_MSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     ch: int = kwargs["ch"]
     msb = cmd.value
     state.astop[ch].msb = msb
@@ -309,7 +303,7 @@ def ADPCM_A_ADDR_STOP_MSB(
     return fmt.col("adpcma", s)
 
 
-def ADPCM_STATUS(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_STATUS(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     v = cmd.value
     ch = ("A1", "A2", "A3", "A4", "A5", "A6", "  ", "B ")
     end = [ch[x] if v & (1 << (x)) else "__" for x in range(8)]
@@ -318,9 +312,7 @@ def ADPCM_STATUS(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
     return fmt.col("adpcm", s)
 
 
-def FM_OP_KEY_SCALE_ATTACK_RATE(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def FM_OP_KEY_SCALE_ATTACK_RATE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     op: int = kwargs["op"]
     ks = fmt.val(cmd.value, 6, 7)
@@ -329,9 +321,7 @@ def FM_OP_KEY_SCALE_ATTACK_RATE(
     return fmt.col("fm", s)
 
 
-def FM_OP_AM_ON_DECAY_RATE(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def FM_OP_AM_ON_DECAY_RATE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     op: int = kwargs["op"]
     am = fmt.val(cmd.value, 7, 7)
@@ -340,7 +330,7 @@ def FM_OP_AM_ON_DECAY_RATE(
     return fmt.col("fm", s)
 
 
-def FM_OP_SUSTAIN_RATE(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def FM_OP_SUSTAIN_RATE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     op: int = kwargs["op"]
     sr = fmt.val(cmd.value, 0, 4)
@@ -348,9 +338,7 @@ def FM_OP_SUSTAIN_RATE(cmd: write_port, fmt: Formatter, state: YM2610State, **kw
     return fmt.col("fm", s)
 
 
-def FM_OP_SUSTAIN_LEVEL_RELEASE_RATE(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def FM_OP_SUSTAIN_LEVEL_RELEASE_RATE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     op: int = kwargs["op"]
     sl = fmt.val(cmd.value, 4, 7)
@@ -359,7 +347,7 @@ def FM_OP_SUSTAIN_LEVEL_RELEASE_RATE(
     return fmt.col("fm", s)
 
 
-def FM_OP_SSG_EG(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def FM_OP_SSG_EG(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     op: int = kwargs["op"]
     eg = fmt.val(cmd.value, 0, 3)
@@ -367,7 +355,7 @@ def FM_OP_SSG_EG(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
     return fmt.col("fm", s)
 
 
-def FM_OP_TOTAL_LEVEL(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def FM_OP_TOTAL_LEVEL(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     op: int = kwargs["op"]
     tl = fmt.ival(cmd.value, 0, 6)
@@ -375,9 +363,7 @@ def FM_OP_TOTAL_LEVEL(cmd: write_port, fmt: Formatter, state: YM2610State, **kwa
     return fmt.col("fm", s)
 
 
-def FM_OP_DETUNE_MULTIPLY(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def FM_OP_DETUNE_MULTIPLY(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     op: int = kwargs["op"]
     det = fmt.ival(cmd.value, 4, 6)
@@ -388,9 +374,7 @@ def FM_OP_DETUNE_MULTIPLY(
     return fmt.col("fm", s)
 
 
-def FM_FEEDBACK_ALGORITHM(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def FM_FEEDBACK_ALGORITHM(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     fb = fmt.val(cmd.value, 3, 5)
     al = fmt.val(cmd.value, 0, 2)
@@ -398,9 +382,7 @@ def FM_FEEDBACK_ALGORITHM(
     return fmt.col("fm", s)
 
 
-def FM_L_R_AMSENSE_PMSENSE(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def FM_L_R_AMSENSE_PMSENSE(cmd: WritePort, fmt: Formatter, _state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     le = fmt.bool(fmt.ival(cmd.value, 7, 7))
     ri = fmt.bool(fmt.ival(cmd.value, 6, 6))
@@ -410,7 +392,7 @@ def FM_L_R_AMSENSE_PMSENSE(
     return fmt.col("fm", s)
 
 
-def FM_BLOCK_FNUM_2(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def FM_BLOCK_FNUM_2(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     # NOTE: this is always called prior to FM_BLOCK_FNUM_1
     fm: int = kwargs["fm"]
     iblock, block = fmt.xval(cmd.value, 3, 5)
@@ -422,7 +404,7 @@ def FM_BLOCK_FNUM_2(cmd: write_port, fmt: Formatter, state: YM2610State, **kwarg
     return fmt.col("fm", s)
 
 
-def FM_FNUM_1(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def FM_FNUM_1(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
     fm: int = kwargs["fm"]
     ifnum1, fnum1 = fmt.xval(cmd.value, 0, 7)
     state.fm[fm].fnum1 = ifnum1
@@ -435,7 +417,7 @@ def FM_FNUM_1(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
     return fmt.col("fm", s)
 
 
-def FM_OP_ENABLED(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def FM_OP_ENABLED(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     ch = fmt.ival(cmd.value, 0, 2)
     o1 = fmt.ival(cmd.value, 4, 4)
     o2 = fmt.ival(cmd.value, 5, 5)
@@ -453,7 +435,7 @@ def FM_OP_ENABLED(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs)
     return fmt.col("fm", s)
 
 
-def FM_LFO_ON_CONTROL(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def FM_LFO_ON_CONTROL(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     freqs = [3.98, 5.56, 6.02, 6.37, 6.88, 9.63, 48.1, 72.2]
     lfo = fmt.ival(cmd.value, 3, 3)
     freq = fmt.ival(cmd.value, 0, 2)
@@ -462,18 +444,14 @@ def FM_LFO_ON_CONTROL(cmd: write_port, fmt: Formatter, state: YM2610State, **kwa
     return fmt.col("fm", s)
 
 
-def ADPCM_B_ADDR_START_LSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_B_ADDR_START_LSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     lsb = cmd.value
     state.bstart.lsb = lsb
     s = f"ADPCM-B sample start LSB: {lsb:02x}"
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_ADDR_START_MSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_B_ADDR_START_MSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     msb = cmd.value
     state.bstart.msb = msb
     start = state.bstart.value() << 8
@@ -481,18 +459,14 @@ def ADPCM_B_ADDR_START_MSB(
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_ADDR_STOP_LSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_B_ADDR_STOP_LSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     lsb = cmd.value
     state.bstop.lsb = lsb
     s = f"ADPCM-B sample stop LSB: {lsb:02x}"
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_ADDR_STOP_MSB(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_B_ADDR_STOP_MSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     msb = cmd.value
     state.bstop.msb = msb
     stop = state.bstop.value() << 8
@@ -508,14 +482,14 @@ def ADPCM_B_ADDR_STOP_MSB(
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_DELTA_N_LSB(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_B_DELTA_N_LSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     lsb = cmd.value
     state.bdelta.lsb = lsb
     s = f"ADPCM-B Delta-N LSB: {lsb:02x}"
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_DELTA_N_MSB(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_B_DELTA_N_MSB(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     msb = cmd.value
     state.bdelta.msb = msb
     delta = state.bdelta.value()
@@ -524,7 +498,7 @@ def ADPCM_B_DELTA_N_MSB(cmd: write_port, fmt: Formatter, state: YM2610State, **k
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_START_STOP(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_B_START_STOP(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     start = fmt.ival(cmd.value, 7, 7)
     repeat = fmt.ival(cmd.value, 4, 4)
     reset = fmt.ival(cmd.value, 0, 0)
@@ -543,19 +517,19 @@ def ADPCM_B_START_STOP(cmd: write_port, fmt: Formatter, state: YM2610State, **kw
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_PAN(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_B_PAN(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     le = fmt.bool(fmt.ival(cmd.value, 7, 7))
     ri = fmt.bool(fmt.ival(cmd.value, 6, 6))
     s = f"ADPCM-B pan: L:{le} R:{ri}"
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_B_VOLUME(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_B_VOLUME(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     s = f"ADPCM-B volume: {cmd.value}"
     return fmt.col("adpcmb", s)
 
 
-def ADPCM_A_START_STOP(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+def ADPCM_A_START_STOP(cmd: WritePort, fmt: Formatter, state: YM2610State, **_kwargs):
     v = cmd.value
     op = "stop " if v & 0b10000000 else "start"
     names = ["A6", "A5", "A4", "A3", "A2", "A1", "A0"]
@@ -576,15 +550,13 @@ def ADPCM_A_START_STOP(cmd: write_port, fmt: Formatter, state: YM2610State, **kw
     return fmt.col("adpcma", s)
 
 
-def ADPCM_A_MASTER_VOLUME(
-    cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs
-):
+def ADPCM_A_MASTER_VOLUME(cmd: WritePort, fmt: Formatter, _state: YM2610State, **_kwargs):
     s = f"ADPCM-A master volume: {cmd.value}"
     return fmt.col("adpcma", s)
 
 
 def make_fmt(fun, **pp_kwargs):
-    def _anon(cmd: write_port, fmt: Formatter, state: YM2610State, **kwargs):
+    def _anon(cmd: WritePort, fmt: Formatter, state: YM2610State, **kwargs):
         all_kwargs = pp_kwargs | kwargs
         return fun(cmd, fmt, state, **all_kwargs)
 
@@ -813,7 +785,9 @@ FMT = {
 }
 
 
-def cmd_formatter(cmd: Command, fmt: Formatter, state: YM2610State):
+def cmd_formatter(cmd: Command, fmt: Formatter, state: ChipState):
+    assert isinstance(cmd, WritePort)
+    assert isinstance(state, YM2610State)
     key = (cmd.port, cmd.register)
     formatter = FMT.get(key, fallback_formatter)
     output = formatter(cmd, fmt, state)

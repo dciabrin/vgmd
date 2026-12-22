@@ -68,12 +68,18 @@ def print_vgm_blocks_statistics(v: VGMD):
 
     state = v.state
     for key in state.samples:
-        print(f"BLOCKS FOR {key.name}")
-        for b in (b for b in state.blocks.values() if b.type == key):
-            print(f"   block {b.id:2d}: {b.beg:06x}..{b.end:06x}")
-        print(f"samples played for {key.name}")
-        for s in sorted(state.samples[key].values()):
-            print(f"   {s.start:06x}..{s.stop:06x} [{s.block_id}]")
+        blocks = [b for b in state.blocks.values() if b.type == key]
+        if len(blocks) == 0:
+            continue
+        else:
+            print(f"BLOCKS FOR {key.name}")
+            for b in blocks:
+                print(f"   block {b.id:2d}: {b.beg:06x}..{b.end:06x}")
+        samples = sorted(state.samples[key].values())
+        if len(samples) > 0:
+            print(f"samples played for {key.name}")
+            for s in samples:
+                print(f"   {s.start:06x}..{s.stop:06x} [{s.block_id}]")
         print()
 
 
@@ -87,7 +93,7 @@ def extract_samples_from_vgm_blocks(v: VGMD, output_dir: str):
         print(f"Extracting samples for block {key.name}")
         for s in sorted(state.samples[key].values()):
             block = state.blocks[s.block_id]
-            filename = f'{s.start:06x}-{s.stop:06x}.{block.extension}'
+            filename = f"{s.start:06x}-{s.stop:06x}.{block.extension}"
             destname = os.path.join(output_dir, filename)
             data = block.slice(s.start, s.stop)
             with open(destname, "wb") as of:
@@ -105,7 +111,8 @@ def print_decoded_vgm_stream(v: VGMD):
 
 def error(str: str, error_code: int = 1):
     prog_name = os.path.basename(sys.argv[0])
-    sys.exit(f"{prog_name}: error: {str}")
+    print(f"{prog_name}: error: {str}", file=sys.stderr)
+    sys.exit(error_code)
 
 
 def error_from_assert(e: AssertionError):
@@ -113,7 +120,10 @@ def error_from_assert(e: AssertionError):
     import traceback
 
     tb = traceback.extract_tb(e.__traceback__)[-1]
-    source_line = linecache.getline(tb.filename, tb.lineno).strip()
+    if tb.lineno:
+        source_line = linecache.getline(tb.filename, tb.lineno).strip()
+    else:
+        source_line = ""
     msg = f"failed assertion @ {tb.filename}:{tb.name}():{tb.lineno}, {source_line}"
     if str(e) != "":
         msg += f" ({e!s})"

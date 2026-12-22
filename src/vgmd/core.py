@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from gzip import GzipFile
-from io import BufferedReader, IOBase
+from io import BufferedIOBase, BufferedReader, IOBase, RawIOBase
 from struct import unpack
 from typing import ClassVar, Self
 
@@ -66,11 +66,11 @@ class VGMStream:
         value = unpack("<I", self.stream.read(4))[0]
         reverse = 0
         res = 0
-        for i in range(8):
+        for _ in range(8):
             reverse <<= 4
             reverse += value & 0xF
             value >>= 4
-        for i in range(8):
+        for _ in range(8):
             res *= 10
             res += reverse & 0xF
             reverse >>= 4
@@ -86,7 +86,7 @@ class VGMHeader:
 
 
 def parse_vgm_header(s: VGMStream) -> VGMHeader:
-    chips: list[int] = []
+    chips: list[str] = []
     clocks: list[int] = []
 
     def read_clocks(*names):
@@ -179,7 +179,7 @@ def parse_vgm_header(s: VGMStream) -> VGMHeader:
 
     # now that all custom flags are parsed, autodetect the chip
     # in use in this VGM
-    used: list[tuple[str, str]] = [(x, y) for x, y in zip(chips, clocks) if y != 0]
+    used: list[tuple[str, int]] = [(x, y) for x, y in zip(chips, clocks) if y != 0]
     assert len(used) == 1
     chip, _ = used[0]
     header = VGMHeader(version, data_offset, chip)
@@ -200,8 +200,10 @@ class ROMBlock:
 
     def slice(self, start: int, stop: int) -> bytes:
         if not (self.beg <= start and stop <= self.end):
-            raise IndexError(f"Block [{self.beg:06x}..{self.end:06x}] does not contain requested slice [{start:06x}..{stop:06x}]")
-        return self.data[start-self.beg:stop-self.beg+1]
+            raise IndexError(
+                f"Block [{self.beg:06x}..{self.end:06x}] does not contain requested slice [{start:06x}..{stop:06x}]"
+            )
+        return self.data[start - self.beg : stop - self.beg + 1]
 
 
 @dataclass
@@ -237,20 +239,18 @@ class ChipState:
         self.blocks[bid] = block
 
     def recall_sample(self, type, start: int, stop: int):
-        type_samples: dict[tuple[int, int], Sample] = self.samples.get(type)
+        type_samples: dict[tuple[int, int], Sample] = self.samples[type]
         # nothing to do if the sample was already accounted for
         if (start, stop) in type_samples:
             return
-        bid: int = next(
-            (b.id for i, b in self.blocks.items() if b.beg <= start <= b.end), -1
-        )
+        bid: int = next((b.id for _, b in self.blocks.items() if b.beg <= start <= b.end), -1)
         assert bid != -1
         s = Sample(bid, start, stop)
         type_samples[(start, stop)] = s
         self.samples[type] = type_samples
 
 
-type DataBlockHandler = Callable[[VGMStream, int, ChipState]]
+type DataBlockHandler = Callable[[VGMStream, int, ChipState], None]
 
 data_block_handlers: dict[int, DataBlockHandler] = {}
 
@@ -306,7 +306,7 @@ class Formatter(ABC):
 
     @abstractmethod
     def col(self, coltype, x) -> str:
-        return x
+        pass
 
     def warning(self, x) -> str:
         return self.col("warning", x)
@@ -314,11 +314,11 @@ class Formatter(ABC):
 
 class ANSITermFormatter(Formatter):
     def col(self, coltype, x) -> str:
-        col = Formatter.colors[coltype]
-        return f"\x1b[38;5;{col}m{x}\x1b[39m" if self.use_color else x
+        col_t = Formatter.colors[coltype]
+        return f"\x1b[38;5;{col_t}m{x}\x1b[39m" if self.use_color else x
 
 
-def fmt_eos(cmd: Command, fmt: Formatter, state: ChipState):
+def fmt_eos(_cmd: Command, fmt: Formatter, _state: ChipState):
     return fmt.col("comment", "---- END OF VGM STREAM ----")
 
 
@@ -370,7 +370,10 @@ class VGMD:
 
     @classmethod
     def new(
-        cls, input: str | IOBase, formatter: Formatter | None = None, chip: str = ""
+        cls,
+        input: str | RawIOBase | BufferedIOBase,
+        formatter: Formatter | None = None,
+        chip: str = "",
     ) -> Self:
         if formatter is None:
             formatter = ANSITermFormatter()
@@ -381,6 +384,8 @@ class VGMD:
             stream = open(input, "rb")  # noqa
         else:
             stream = input
+            if not isinstance(stream, BufferedReader):
+                stream = BufferedReader(stream)
 
         # if we see a gzip, assume it's a vgz and uncompress it
         header: bytes = stream.peek(4)[:2]
@@ -400,7 +405,7 @@ class VGMD:
             state = chip_state[metadata.chip]()
             vs.seek(metadata.data)
 
-        return VGMD(vs, state, formatter)
+        return cls(vs, state, formatter)
 
     def _raw_commands(self):
         while self._cmd != VGM_END_OF_SOUND:
